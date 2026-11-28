@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visualizzatore di polinomi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: terminale di un'altra realtà: nero, verde fosforo, preciso.
+   IDEA: lo schermo di un operatore che legge il codice che piove.
+   PICTURE: il grafico come monitor a fosfori, curve che brillano; pioggia di caratteri in testa.
+   COLOUR and TYPE: nero #000/#020a04, verde #00ff41, menta per g, bianco per gli incontri; Share Tech Mono e VT323.
+   LAYOUT: fascia con pioggia, grafico a sinistra e coefficienti a destra, incontri e analisi sotto; colonna sotto 900px. */
+:root{color-scheme:dark;--bg:#000;--panel:#020a04;--ink:#b8ffc9;--mute:#4fae67;--line:#0f3d1c;--grid:#06200d;--grid2:#0d3a18;--axis:#3dff7a;--f:#00ff41;--g:#2ee6d6;--d1:#e8ff6b;--d2:#ff5ea8;--soft:#041408;--focus:#00ff41;--hot:#eafff0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Share Tech Mono",ui-monospace,monospace;overflow-x:clip}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);z-index:50}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+header.band{position:relative;overflow:hidden;background:#000;color:var(--f);padding-bottom:clamp(64px,7vw,96px);border-bottom:1px solid var(--line)}
+#rain{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
+header .in{position:relative;z-index:1}
+header .in,.wrap,.ana,.inc{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(36px,5vw,58px)/1 "VT323",monospace;margin:0 0 12px;text-wrap:balance;color:var(--f);text-shadow:0 0 6px rgba(0,255,65,.8),0 0 22px rgba(0,255,65,.45)}
+h1 .cur{display:inline-block;width:.5em;height:.85em;background:var(--f);vertical-align:-.08em;margin-left:.1em;animation:blink 1s steps(1) infinite;box-shadow:0 0 10px var(--f)}
+@keyframes blink{50%{opacity:0}}
+header p{margin:0;max-width:64ch;color:var(--ink);background:rgba(0,0,0,.72);display:inline;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:2px 6px}
+main.band{padding-top:0;margin-top:clamp(-80px,-6vw,-52px);position:relative;z-index:2}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 0 0 1px rgba(0,255,65,.06),0 0 30px -10px rgba(0,255,65,.35)}
+.plot{padding:18px 18px 14px}
+.fx{font:400 clamp(24px,3vw,34px)/1.15 "VT323",monospace;margin:0 0 12px;overflow-wrap:anywhere}
+.fx div+div{margin-top:2px}
+.fx em{font-style:normal}.fx .cf{color:var(--f);text-shadow:0 0 8px rgba(0,255,65,.7)}.fx .cg{color:var(--g);text-shadow:0 0 8px rgba(46,230,214,.7)}
+.fig{position:relative;height:clamp(340px,58vh,600px);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+.fig::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px rgba(0,0,0,.9);background:radial-gradient(ellipse at center,transparent 60%,rgba(0,40,10,.25))}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;outline:none}
+.fig>canvas:active{cursor:grabbing}.fig>canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--focus)}
+.read{position:absolute;left:10px;top:10px;z-index:2;font:400 14px/1.45 "Share Tech Mono",monospace;color:var(--f);background:rgba(0,0,0,.85);border:1px solid var(--line);border-radius:2px;padding:6px 9px;pointer-events:none;white-space:pre;text-shadow:0 0 6px rgba(0,255,65,.6)}
+.read:empty{display:none}
+.zoom{position:absolute;right:10px;top:10px;z-index:2;display:flex;flex-direction:column;gap:6px}
+.tools{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin-top:12px;font-size:14px;color:var(--mute)}
+.tools label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--ink)}
+.tools input,.cmp input{width:20px;height:20px;accent-color:var(--f)}
+.sw{display:inline-block;width:22px;height:0;border-top:3px solid var(--f);vertical-align:middle;box-shadow:0 0 6px var(--f)}
+.sw.g{border-top-color:var(--g);box-shadow:0 0 6px var(--g)}.sw.d1{border-top:3px dashed var(--d1);box-shadow:none}.sw.d2{border-top:3px dotted var(--d2);box-shadow:none}
+.hint{margin-left:auto;font-size:13px}
+button,select{font:400 15px "Share Tech Mono",monospace;color:var(--f);background:#000;border:1px solid var(--line);border-radius:2px;min-height:44px;padding:0 14px;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+button:hover,select:hover{border-color:var(--f);box-shadow:0 0 12px -2px rgba(0,255,65,.6)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+select option{background:#000;color:var(--f)}
+.zoom button{width:44px;padding:0;font-size:20px;background:rgba(0,0,0,.85)}
+.ctl{padding:18px}
+.ctl h2,.ana h2,.inc h2{font:400 22px/1.1 "VT323",monospace;margin:0 0 10px;color:var(--f);letter-spacing:.02em}
+.ctl h2::before,.ana h2::before,.inc h2::before{content:"> ";color:var(--mute)}
+.cmp{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;margin:-4px 0 8px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.tabs button{font:400 19px "VT323",monospace;color:var(--mute);white-space:nowrap;padding:0 6px}
+.tabs button[data-p="0"][aria-pressed=true]{border-color:var(--f);color:#000;background:var(--f);box-shadow:0 0 14px rgba(0,255,65,.6)}
+.tabs button[data-p="1"][aria-pressed=true]{border-color:var(--g);color:#000;background:var(--g);box-shadow:0 0 14px rgba(46,230,214,.6)}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}
+.seg button[aria-pressed=true]{background:var(--f);color:#000;border-color:var(--f);box-shadow:0 0 14px rgba(0,255,65,.6)}
+.small{font-size:13px;color:var(--mute);margin:0 0 16px}
+.row{display:grid;grid-template-columns:78px minmax(0,1fr) 86px;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.row label{display:flex;flex-direction:column;line-height:1.15}
+.row label b{font:400 20px "VT323",monospace;color:var(--cur,var(--f))}.row label span{font-size:12px;color:var(--mute)}
+.row input[type=range]{width:100%;height:44px;accent-color:var(--cur,var(--f))}
+.row input[type=number]{width:100%;font:400 16px "Share Tech Mono",monospace;color:var(--cur,var(--f));background:#000;border:1px solid var(--line);border-radius:2px;min-height:40px;padding:0 8px;text-align:right}
+.warn{font-size:13px;color:var(--d2);margin:8px 0 0}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.acts select{grid-column:1/-1;width:100%}
+.inc{margin-top:20px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:8px 28px;align-items:start}
+.inc .big{font:400 clamp(64px,7vw,88px)/.9 "VT323",monospace;margin:4px 0 6px;color:var(--hot);text-shadow:0 0 10px rgba(0,255,65,.9),0 0 30px rgba(0,255,65,.5)}
+.inc p{margin:0;color:var(--mute);font-size:14px}
+.pts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.pts li{white-space:nowrap;background:#000;border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:2px;padding:10px 12px;font:400 16px/1.35 "Share Tech Mono",monospace;color:var(--hot)}
+.pts li i{display:block;font-size:12px;color:var(--mute);font-style:normal}
+.pts li.none{font-size:15px;color:var(--mute);grid-column:1/-1;border-left-color:var(--line);white-space:normal}
+.ana{margin-top:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.ana .card{padding:16px 18px}
+.ana ul{list-style:none;margin:0;padding:0;font:15px/1.5 "Share Tech Mono",monospace}
+.ana li{padding:5px 0;border-top:1px dashed var(--line);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.ana li:first-child{border-top:0}.ana li i{font-size:12px;color:var(--mute);font-style:normal}
+.ana .none{font-size:14px;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;align-self:center;box-shadow:0 0 6px currentColor}
+#pal{display:none}
+@media(max-width:1000px){.ana{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.inc{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.ana{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:62px minmax(0,1fr) 76px}.hint{display:none}.plot,.ctl{padding:14px}}
+@media(prefers-reduced-motion:reduce){h1 .cur{animation:none}}
+</style></head><body>
+<header class="band"><canvas id="rain" aria-hidden="true"></canvas><div class="in">
+<h1>Visualizzatore di polinomi<span class="cur" aria-hidden="true"></span></h1>
+<p>Dal primo al quinto grado: scegli il grado, muovi ogni coefficiente e guarda la curva, i suoi zeri, i massimi, i minimi e i flessi aggiornarsi in tempo reale. Attiva il confronto per sovrapporre un secondo polinomio e trovare dove si incontrano.</p>
+</div></header>
+<main class="band">
+<div class="wrap">
+ <section class="card plot" aria-label="Grafico">
+  <div class="fx" id="fx" aria-live="polite"></div>
+  <div class="fig" id="fig">
+   <canvas id="cv" tabindex="0" role="img" aria-label="Grafico del polinomio"></canvas>
+   <div class="read" id="read"></div>
+   <div class="zoom"><button id="zin" aria-label="Ingrandisci">+</button><button id="zout" aria-label="Riduci">−</button><button id="fit" aria-label="Adatta la vista" title="Adatta la vista" style="font-size:15px">⤢</button></div>
+  </div>
+  <div class="tools">
+   <span><span class="sw"></span> f(x)</span>
+   <span id="lg" hidden><span class="sw g"></span> g(x)</span>
+   <label><input type="checkbox" id="t1"><span class="sw d1"></span> <span id="l1">f′(x)</span> derivata prima</label>
+   <label><input type="checkbox" id="t2"><span class="sw d2"></span> <span id="l2">f″(x)</span> derivata seconda</label>
+   <span class="hint">Trascina per spostare · rotella per lo zoom (Maiusc: solo asse y)</span>
+  </div>
+ </section>
+ <aside class="card ctl" aria-label="Coefficienti">
+  <label class="cmp"><input type="checkbox" id="cmp"> Confronta con un secondo polinomio g(x)</label>
+  <div class="tabs" id="tabs" hidden><button data-p="0" aria-pressed="true">Modifica f(x)</button><button data-p="1" aria-pressed="false">Modifica g(x)</button></div>
+  <h2 id="hdeg">Grado</h2>
+  <div class="seg" id="seg"></div>
+  <p class="small" id="name"></p>
+  <h2 id="hcoef">Coefficienti</h2>
+  <div id="rows"></div>
+  <p class="warn" id="warn" hidden>Il coefficiente di testa è 0: il grado effettivo è più basso.</p>
+  <p class="small" style="margin:10px 0 0">I cursori vanno da −10 a 10; nel campo numerico puoi scrivere qualsiasi valore.</p>
+  <div class="acts">
+   <select id="pre" aria-label="Esempi"><option value="">Carica un esempio…</option>
+    <option value="1|1,2">Retta: 2x + 1</option>
+    <option value="2|-4,0,1">Parabola: x² − 4</option>
+    <option value="3|0,-3,0,1">Cubica a S: x³ − 3x</option>
+    <option value="3|0,0,0,1">Flesso a tangente orizzontale: x³</option>
+    <option value="4|4,0,-5,0,1">Quartica a W: x⁴ − 5x² + 4</option>
+    <option value="5|0,4,0,-5,0,1">Quintica: x⁵ − 5x³ + 4x</option>
+   </select>
+   <button id="zero">Azzera</button><button id="rnd">Casuale</button>
+   <button id="swap" hidden style="grid-column:1/-1">Scambia f e g</button>
+  </div>
+ </aside>
+</div>
+<section class="card inc" id="inc" hidden aria-live="polite">
+ <div><h2>Punti di incontro</h2><div class="big" id="ninc">0</div><p id="incnote"></p></div>
+ <ul class="pts" id="pts"></ul>
+</section>
+<div class="ana">
+ <section class="card"><h2 id="h1">Zeri reali</h2><ul id="zeri"></ul></section>
+ <section class="card"><h2 id="h2">Massimi e minimi</h2><ul id="estr"></ul></section>
+ <section class="card"><h2 id="h3">Flessi</h2><ul id="fles"></ul></section>
+ <section class="card"><h2 id="h4">Altro</h2><ul id="altro"></ul></section>
+</div>
+</main>
+<div id="pal"><i data-k="panel" style="color:var(--panel)"></i><i data-k="ink" style="color:var(--ink)"></i><i data-k="mute" style="color:var(--mute)"></i><i data-k="grid" style="color:var(--grid)"></i><i data-k="grid2" style="color:var(--grid2)"></i><i data-k="axis" style="color:var(--axis)"></i><i data-k="f" style="color:var(--f)"></i><i data-k="g" style="color:var(--g)"></i><i data-k="d1" style="color:var(--d1)"></i><i data-k="d2" style="color:var(--d2)"></i><i data-k="hot" style="color:var(--hot)"></i></div>
+<script>
+{
+const SUP='⁰¹²³⁴⁵',SUB='₀₁₂₃₄₅',NAMES=['','Primo grado: una retta.','Secondo grado: una parabola.','Terzo grado: una cubica.','Quarto grado: una quartica.','Quinto grado: una quintica.'];
+const S={p:[{deg:3,c:[0,-3,0,1,0,0]},{deg:1,c:[1,1,0,0,0,0]}],act:0,cmp:false,d1:false,d2:false};
+const okP=q=>q&&Array.isArray(q.c)&&q.c.length===6?{deg:Math.min(5,Math.max(1,q.deg|0)),c:q.c.map(v=>isFinite(+v)?+v:0)}:null;
+try{const s=JSON.parse(localStorage.getItem('polyviz2')||'null');
+ if(s&&Array.isArray(s.p)){const a=okP(s.p[0]),b=okP(s.p[1]);if(a)S.p[0]=a;if(b)S.p[1]=b;S.cmp=!!s.cmp;S.act=s.cmp&&s.act===1?1:0;S.d1=!!s.d1;S.d2=!!s.d2}
+ else{const o=okP(JSON.parse(localStorage.getItem('polyviz')||'null'));if(o)S.p[0]=o}}catch(e){}
+const save=()=>{try{localStorage.setItem('polyviz2',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('it-IT',{maximumFractionDigits:3});
+const fmt=v=>{if(Math.abs(v)<5e-10)v=0;return nf.format(v).replace('-','−')};
+const P=()=>S.p[S.act],L=()=>S.act?'g':'f';
+const coefs=q=>q.c.slice(0,q.deg+1);
+const ev=(c,x)=>{let y=0;for(let i=c.length-1;i>=0;i--)y=y*x+c[i];return y};
+const der=c=>c.slice(1).map((v,i)=>v*(i+1));
+const trim=c=>{c=c.slice();while(c.length>1&&Math.abs(c[c.length-1])<1e-12)c.pop();return c};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+function roots(c0){
+ const c=trim(c0),n=c.length-1;if(n<1)return[];
+ const a=c.map(v=>v/c[n]),R=1+Math.max(...a.slice(0,n).map(Math.abs));
+ const z=[];for(let k=0;k<n;k++){const t=2*Math.PI*k/n+0.4;z.push([R*Math.cos(t),R*Math.sin(t)])}
+ for(let it=0;it<1000;it++){let mx=0;
+  for(let k=0;k<n;k++){
+   let pr=1,pi=0;for(let i=n-1;i>=0;i--){const nr=pr*z[k][0]-pi*z[k][1]+a[i];pi=pr*z[k][1]+pi*z[k][0];pr=nr}
+   let dr=1,di=0;for(let j=0;j<n;j++){if(j===k)continue;const ur=z[k][0]-z[j][0],ui=z[k][1]-z[j][1],nr=dr*ur-di*ui;di=dr*ui+di*ur;dr=nr}
+   const m=dr*dr+di*di||1e-300,qr=(pr*dr+pi*di)/m,qi=(pi*dr-pr*di)/m;z[k][0]-=qr;z[k][1]-=qi;mx=Math.max(mx,Math.abs(qr)+Math.abs(qi))}
+  if(mx<1e-15)break}
+ const re=z.filter(w=>Math.abs(w[1])<1e-5*(1+Math.abs(w[0]))).map(w=>w[0]).sort((p,q)=>p-q);
+ const out=[];for(const x of re){const l=out[out.length-1];if(l&&Math.abs(l.x-x)<1e-4*(1+Math.abs(x))){l.x=(l.x*l.m+x)/(l.m+1);l.m++}else out.push({x,m:1})}
+ return out}
+
+function analyse(q){
+ const c=trim(coefs(q)),c1=der(c),c2=der(c1),zeri=roots(c);
+ const sc=(f,x)=>{const h=1e-4*(1+Math.abs(x));return[Math.sign(ev(f,x-h)),Math.sign(ev(f,x+h))]};
+ const estr=roots(c1).map(r=>{const[s1,s2]=sc(c1,r.x);return s1<0&&s2>0?{x:r.x,t:'minimo'}:s1>0&&s2<0?{x:r.x,t:'massimo'}:null}).filter(Boolean);
+ const fles=roots(c2).map(r=>{const[s1,s2]=sc(c2,r.x);return s1*s2<0?{x:r.x,h:Math.abs(ev(c1,r.x))<1e-8*(1+Math.abs(r.x))}:null}).filter(Boolean);
+ return{c,c1,c2,zeri,estr,fles}}
+
+function meet(F,G){
+ const n=Math.max(F.length,G.length),d=[];for(let i=0;i<n;i++)d.push((F[i]||0)-(G[i]||0));
+ const t=trim(d);if(t.length===1&&Math.abs(t[0])<1e-12)return{same:true,pts:[],d:t};
+ return{same:false,d:t,pts:roots(t).map(r=>({x:r.x,y:ev(F,r.x),m:r.m}))}}
+
+function formula(c){let s='';
+ for(let i=c.length-1;i>=0;i--){const v=c[i];if(Math.abs(v)<1e-12)continue;const a=Math.abs(v);
+  let t=(i===0||Math.abs(a-1)>1e-12)?nf.format(a):'';if(i>0)t+='x'+(i>1?SUP[i]:'');
+  s+=s?(v<0?' − ':' + ')+t:(v<0?'−':'')+t}
+ return s||'0'}
+
+/* ---------- controlli ---------- */
+$('seg').innerHTML=[1,2,3,4,5].map(d=>`<button data-d="${d}" aria-pressed="false">${d}°</button>`).join('');
+function buildRows(){
+ const q=P(),l=L();
+ $('rows').style.setProperty('--cur',S.act?'var(--g)':'var(--f)');
+ $('rows').innerHTML=[5,4,3,2,1,0].filter(i=>i<=q.deg).map(i=>`<div class="row"><label for="n${i}"><b>${S.act?'b':'a'}${SUB[i]}</b><span>${i===0?'termine noto':'coeff. di x'+(i>1?SUP[i]:'')}</span></label><input type="range" id="r${i}" min="-10" max="10" step="0.1" aria-label="coefficiente di x alla ${i} in ${l}"><input type="number" id="n${i}" step="0.1" inputmode="decimal"></div>`).join('');
+ for(const b of $('seg').children)b.setAttribute('aria-pressed',+b.dataset.d===q.deg);
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',+b.dataset.p===S.act);
+ $('tabs').hidden=$('swap').hidden=!S.cmp;$('cmp').checked=S.cmp;$('lg').hidden=!S.cmp;
+ $('hdeg').textContent=S.cmp?`Grado di ${l}(x)`:'Grado';$('hcoef').textContent=S.cmp?`Coefficienti di ${l}(x)`:'Coefficienti';
+ $('name').textContent=NAMES[q.deg];sync()}
+function sync(){const q=P();for(let i=0;i<=q.deg;i++){$('r'+i).value=clamp(q.c[i],-10,10);$('n'+i).value=+q.c[i].toFixed(4)}}
+$('rows').addEventListener('input',e=>{const t=e.target,i=+t.id.slice(1),q=P();if(t.value===''||!isFinite(+t.value))return;q.c[i]=+t.value;
+ if(t.type==='range')$('n'+i).value=+q.c[i].toFixed(4);else $('r'+i).value=clamp(q.c[i],-10,10);update()});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=P();q.deg=+b.dataset.d;if(Math.abs(q.c[q.deg])<1e-12)q.c[q.deg]=1;buildRows();fit();update()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.act=+b.dataset.p;buildRows();update()});
+$('cmp').onchange=e=>{S.cmp=e.target.checked;S.act=S.cmp?1:0;buildRows();fit();update()};
+$('swap').onclick=()=>{S.p.reverse();buildRows();update()};
+$('pre').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[d,cs]=v.split('|'),q=P();q.deg=+d;q.c=[0,0,0,0,0,0];cs.split(',').forEach((x,i)=>q.c[i]=+x);e.target.value='';buildRows();fit();update()});
+$('zero').onclick=()=>{const q=P();q.c=[0,0,0,0,0,0];q.c[q.deg]=1;buildRows();fit();update()};
+$('rnd').onclick=()=>{const q=P();for(let i=0;i<6;i++)q.c[i]=i>q.deg?0:Math.round((Math.random()*10-5)*2)/2;
+ if(Math.abs(q.c[q.deg])<1e-12)q.c[q.deg]=Math.random()<.5?-1:1;if(q.deg>=3)q.c[q.deg]=Math.sign(q.c[q.deg])*Math.max(.5,Math.min(2,Math.abs(q.c[q.deg])));buildRows();fit();update()};
+$('t1').checked=S.d1;$('t2').checked=S.d2;
+$('t1').onchange=e=>{S.d1=e.target.checked;update()};$('t2').onchange=e=>{S.d2=e.target.checked;update()};
+
+/* ---------- grafico ---------- */
+const cv=$('cv'),fig=$('fig'),ctx=cv.getContext('2d'),col={};let W=0,H=0,hx=null,A,AF,AG,M;
+const recompute=()=>{AF=analyse(S.p[0]);AG=analyse(S.p[1]);A=S.act?AG:AF;M=S.cmp?meet(AF.c,AG.c):null};
+const readCols=()=>{for(const el of document.querySelectorAll('#pal i'))col[el.dataset.k]=getComputedStyle(el).color};
+const X=x=>W/2+(x-V.cx)*V.sx,Y=y=>H/2-(y-V.cy)*V.sy,iX=p=>V.cx+(p-W/2)/V.sx,iY=p=>V.cy-(p-H/2)/V.sy;
+const V={cx:0,cy:0,sx:60,sy:60};
+const step=s=>{const raw=(W<520?110:85)/s,p=10**Math.floor(Math.log10(raw)),m=raw/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+const tick=(v,st)=>fmt(+v.toFixed(Math.max(0,-Math.floor(Math.log10(st)))));
+
+function fit(){
+ const r=fig.getBoundingClientRect();W=r.width||600;H=r.height||400;recompute();
+ const list=S.cmp?[AF,AG]:[AF],px=[0],key=[0];
+ for(const a of list){for(const p of[...a.zeri,...a.estr,...a.fles])px.push(p.x);for(const p of[...a.estr,...a.fles])key.push(ev(a.c,p.x));key.push(a.c[0])}
+ if(M)for(const p of M.pts){px.push(p.x);key.push(p.y)}
+ let x0=Math.min(...px),x1=Math.max(...px);const pad=Math.max(1.5,(x1-x0)*.3);x0-=pad;x1+=pad;
+ let y0=Math.min(...key),y1=Math.max(...key);
+ const flat=y1-y0<1e-9;
+ for(const a of list)if(flat||a.c.length<4)for(let k=0;k<=60;k++){const y=ev(a.c,x0+(x1-x0)*k/60);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ if(y1-y0<1e-9){y0-=5;y1+=5}const py=(y1-y0)*.2;y0-=py;y1+=py;
+ V.cx=(x0+x1)/2;V.cy=(y0+y1)/2;V.sx=W/(x1-x0);V.sy=H/(y1-y0)}
+
+function curve(c,color,w,dash,glow){ctx.save();if(glow){ctx.shadowColor=color;ctx.shadowBlur=12}ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash);let first=true;
+ for(let p=-1;p<=W+1;p+=1){const py=clamp(Y(ev(c,iX(p))),-5e4,5e4);if(first){ctx.moveTo(p,py);first=false}else ctx.lineTo(p,py)}
+ ctx.stroke();ctx.setLineDash([]);ctx.restore()}
+function label(t,x,y,al,bl){ctx.textAlign=al;ctx.textBaseline=bl;ctx.lineWidth=4;ctx.strokeStyle=col.panel;ctx.strokeText(t,x,y);ctx.fillStyle=col.mute;ctx.fillText(t,x,y)}
+
+function draw(){
+ const r=fig.getBoundingClientRect(),dpr=devicePixelRatio||1;W=r.width;H=r.height;if(!W||!H)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=col.panel;ctx.fillRect(0,0,W,H);
+ const gx=step(V.sx),gy=step(V.sy);
+ const lines=(st,a,b,f)=>{for(let k=Math.ceil(a/st);k<=Math.floor(b/st);k++)f(k*st)};
+ const vl=(v,c)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(Math.round(X(v))+.5,0);ctx.lineTo(Math.round(X(v))+.5,H);ctx.stroke()};
+ const hl=(v,c)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(0,Math.round(Y(v))+.5);ctx.lineTo(W,Math.round(Y(v))+.5);ctx.stroke()};
+ ctx.lineWidth=1;
+ lines(gx/5,iX(0),iX(W),v=>vl(v,col.grid));lines(gy/5,iY(H),iY(0),v=>hl(v,col.grid));
+ lines(gx,iX(0),iX(W),v=>vl(v,col.grid2));lines(gy,iY(H),iY(0),v=>hl(v,col.grid2));
+ const ax=clamp(X(0),0,W),ay=clamp(Y(0),0,H);
+ ctx.strokeStyle=col.axis;ctx.lineWidth=1.5;ctx.beginPath();
+ if(X(0)>=0&&X(0)<=W){ctx.moveTo(X(0),0);ctx.lineTo(X(0),H)}if(Y(0)>=0&&Y(0)<=H){ctx.moveTo(0,Y(0));ctx.lineTo(W,Y(0))}ctx.stroke();
+ ctx.font='13px "Share Tech Mono",monospace';
+ const ly=clamp(ay+6,4,H-18),lx=clamp(ax-6,40,W-4);
+ lines(gx,iX(0),iX(W),v=>{if(Math.abs(v)<gx/2)return;const p=X(v);if(p<14||p>W-14)return;label(tick(v,gx),p,ly,'center','top')});
+ lines(gy,iY(H),iY(0),v=>{if(Math.abs(v)<gy/2)return;const p=Y(v);if(p<10||p>H-10)return;label(tick(v,gy),lx,p,'right','middle')});
+ if(X(0)>0&&X(0)<W&&Y(0)>0&&Y(0)<H)label('0',X(0)-6,Y(0)+6,'right','top');
+ if(S.d2&&A.c2.length)curve(A.c2,col.d2,2,[2,4]);
+ if(S.d1&&A.c1.length)curve(A.c1,col.d1,2,[8,6]);
+ if(S.cmp){const o=S.act?AF:AG,oc=S.act?col.f:col.g;curve(o.c,oc,2.5,[],true)}
+ curve(A.c,S.act?col.g:col.f,2.5,[],true);
+ const mark=(x,y,fill,ring,shape,sz=6)=>{const px=X(x),py=Y(y);if(px<-10||px>W+10||py<-10||py>H+10)return;ctx.beginPath();
+  if(shape==='d'){ctx.moveTo(px,py-7);ctx.lineTo(px+7,py);ctx.lineTo(px,py+7);ctx.lineTo(px-7,py);ctx.closePath()}else ctx.arc(px,py,sz,0,7);
+  ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=ring;ctx.stroke()};
+ const ac=S.act?col.g:col.f;
+ mark(0,A.c[0],col.panel,col.ink,'',5);
+ A.fles.forEach(p=>mark(p.x,ev(A.c,p.x),col.panel,col.d2,'d'));
+ A.estr.forEach(p=>mark(p.x,ev(A.c,p.x),col.panel,col.d1));
+ A.zeri.forEach(z=>mark(z.x,0,ac,col.panel));
+ if(M)M.pts.forEach(p=>{mark(p.x,p.y,col.hot,col.f,'',6)});
+ if(hx!==null){const x=iX(hx);ctx.setLineDash([4,4]);ctx.strokeStyle=col.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(hx,0);ctx.lineTo(hx,H);ctx.stroke();ctx.setLineDash([]);
+  const dot=(y,c)=>{const py=Y(y);if(py>-10&&py<H+10){ctx.beginPath();ctx.arc(hx,py,5,0,7);ctx.fillStyle=c;ctx.fill()}};
+  const fy=ev(AF.c,x);dot(fy,col.f);let t=`x    = ${fmt(x)}\nf(x) = ${fmt(fy)}`;
+  if(S.cmp){const gy2=ev(AG.c,x);dot(gy2,col.g);t+=`\ng(x) = ${fmt(gy2)}\nf − g = ${fmt(fy-gy2)}`}
+  if(S.d1)t+=`\n${L()}′(x) = ${fmt(ev(A.c1,x))}`;$('read').textContent=t}else $('read').textContent=''}
+
+/* ---------- analisi ---------- */
+function li(color,main,note){return`<li>${color?`<span class="dot" style="background:${color}"></span>`:''}<span>${main}</span>${note?`<i>${note}</i>`:''}</li>`}
+const none=t=>`<li class="none">${t}</li>`;
+const mult=['','','doppio','triplo','quadruplo','quintuplo'];
+function update(){
+ recompute();const c=A.c,n=c.length-1,l=L(),q=P();
+ const fx=$('fx');fx.innerHTML='<div>f(x) = <em class="cf"></em></div>'+(S.cmp?'<div>g(x) = <em class="cg"></em></div>':'');
+ fx.querySelector('.cf').textContent=formula(AF.c);if(S.cmp)fx.querySelector('.cg').textContent=formula(AG.c);
+ cv.setAttribute('aria-label','Grafico di f(x) = '+formula(AF.c)+(S.cmp?' e g(x) = '+formula(AG.c):''));
+ $('l1').textContent=l+'′(x)';$('l2').textContent=l+'″(x)';
+ $('warn').hidden=Math.abs(q.c[q.deg])>1e-12;
+ const of=S.cmp?' di '+l:'';
+ $('h1').textContent='Zeri reali'+of;$('h2').textContent='Massimi e minimi'+of;$('h3').textContent='Flessi'+of;$('h4').textContent=S.cmp?'Altro su '+l:'Altro';
+ const zc=S.act?'var(--g)':'var(--f)';
+ $('zeri').innerHTML=A.zeri.length?A.zeri.map(z=>li(zc,'x = '+fmt(z.x),z.m>1?'zero '+mult[z.m]:'')).join(''):none(n<1?(Math.abs(c[0])<1e-12?'Ogni x è uno zero: il polinomio è identicamente 0.':'Nessuno: il polinomio è costante.'):'Nessuno zero reale.');
+ $('estr').innerHTML=A.estr.length?A.estr.map(p=>li('var(--d1)',`(${fmt(p.x)}; ${fmt(ev(c,p.x))})`,p.t+' relativo')).join(''):none(n<2?'Una retta non ne ha.':'Nessun estremo relativo.');
+ $('fles').innerHTML=A.fles.length?A.fles.map(p=>li('var(--d2)',`(${fmt(p.x)}; ${fmt(ev(c,p.x))})`,p.h?'a tangente orizzontale':'')).join(''):none(n<3?'Nessuno: il grado è minore di 3.':'Nessun flesso.');
+ const lead=c[n],inf=s=>s>0?'+∞':'−∞';
+ $('altro').innerHTML=li('var(--ink)',`${l}(0) = `+fmt(c[0]),'intersezione con l’asse y')+
+  (n>=1?li('','x → +∞: '+l+' → '+inf(Math.sign(lead)),'')+li('','x → −∞: '+l+' → '+inf(Math.sign(lead)*(n%2?-1:1)),''):'')+
+  li('',l+'′(x) = '+formula(A.c1.length?A.c1:[0]),'')+(n>=2?li('',l+'″(x) = '+formula(A.c2.length?A.c2:[0]),''):'');
+ $('inc').hidden=!S.cmp;
+ if(M){
+  const dn=M.d.length-1;
+  $('ninc').textContent=M.same?'∞':String(M.pts.length);
+  $('incnote').textContent=M.same?'f e g sono lo stesso polinomio: le curve coincidono.':
+   `Soluzioni reali di f(x) = g(x), cioè f(x) − g(x) = ${formula(M.d)} = 0.`+(dn>=1?` Al massimo ${dn} ${dn===1?'punto':'punti'}.`:'');
+  $('pts').innerHTML=M.same?none('Ogni punto della curva è in comune.'):M.pts.length?M.pts.map((p,i)=>`<li>P${SUB[i+1]||i+1} (${fmt(p.x)}; ${fmt(p.y)})${p.m>1?`<i>${p.m%2?'le curve si attraversano, tangenti':'le curve si toccano senza attraversarsi'} (molteplicità ${p.m})</i>`:'<i>le curve si attraversano</i>'}</li>`).join(''):
+   none(dn<1?'Nessuno: f e g differiscono per una costante, quindi le curve sono parallele.':'Nessun punto di incontro reale: le curve non si toccano.')}
+ save();draw()}
+
+/* ---------- interazione ---------- */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();hx=e.clientX-r.left;
+ if(drag){V.cx-=(e.clientX-drag.x)/V.sx;V.cy+=(e.clientY-drag.y)/V.sy;drag={x:e.clientX,y:e.clientY}}draw()});
+cv.addEventListener('pointerup',()=>{drag=null});
+cv.addEventListener('pointerleave',()=>{if(!drag){hx=null;draw()}});
+function zoom(f,px,py,onlyY){const x0=iX(px),y0=iY(py);if(!onlyY)V.sx*=f;V.sy*=f;V.sx=clamp(V.sx,1e-6,1e8);V.sy=clamp(V.sy,1e-8,1e8);V.cx=x0-(px-W/2)/V.sx;V.cy=y0+(py-H/2)/V.sy;draw()}
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top,e.shiftKey)},{passive:false});
+$('zin').onclick=()=>zoom(1.4,W/2,H/2);$('zout').onclick=()=>zoom(1/1.4,W/2,H/2);$('fit').onclick=()=>{fit();draw()};
+cv.addEventListener('keydown',e=>{const k=e.key,d=40;
+ if(k==='ArrowLeft')V.cx-=d/V.sx;else if(k==='ArrowRight')V.cx+=d/V.sx;else if(k==='ArrowUp')V.cy+=d/V.sy;else if(k==='ArrowDown')V.cy-=d/V.sy;
+ else if(k==='+'||k==='=')return zoom(1.25,W/2,H/2);else if(k==='-')return zoom(.8,W/2,H/2);else if(k==='0')fit();else return;e.preventDefault();draw()});
+
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+const mo=new MutationObserver(()=>{readCols();draw()});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener('change',()=>{readCols();draw()});
+if(document.fonts)document.fonts.ready.then(()=>draw());
+readCols();buildRows();fit();update();
+}
+
+/* ---------- pioggia di caratteri ---------- */
+{
+const rc=document.getElementById('rain'),rx=rc.getContext('2d'),CH='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン0123456789x²³⁴⁵+−=∫∂Σ'.split('');
+let cols=[],fs=16,w=0,h=0;const red=matchMedia('(prefers-reduced-motion: reduce)');
+const size=()=>{const r=rc.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;rc.width=w*d;rc.height=h*d;rx.setTransform(d,0,0,d,0,0);
+ cols=Array.from({length:Math.ceil(w/fs)},()=>Math.random()*-h/fs);rx.fillStyle='#000';rx.fillRect(0,0,w,h);if(red.matches)still()};
+const still=()=>{rx.fillStyle='#000';rx.fillRect(0,0,w,h);rx.font=fs+'px "Share Tech Mono",monospace';
+ for(let i=0;i<cols.length;i++)for(let j=0;j<h/fs;j++){if(Math.random()<.35){rx.fillStyle=`rgba(0,255,65,${(Math.random()*.5).toFixed(2)})`;rx.fillText(CH[Math.random()*CH.length|0],i*fs,j*fs)}}};
+let last=0;
+const tickR=t=>{requestAnimationFrame(tickR);if(red.matches||t-last<50)return;last=t;
+ rx.fillStyle='rgba(0,0,0,.09)';rx.fillRect(0,0,w,h);rx.font=fs+'px "Share Tech Mono",monospace';
+ for(let i=0;i<cols.length;i++){const y=cols[i]*fs;
+  rx.fillStyle='#d8ffe2';rx.fillText(CH[Math.random()*CH.length|0],i*fs,y);
+  rx.fillStyle='#00ff41';rx.fillText(CH[Math.random()*CH.length|0],i*fs,y-fs);
+  if(y>h&&Math.random()>.975)cols[i]=0;cols[i]++}};
+const rro=new ResizeObserver(size);rro.observe(rc);red.addEventListener('change',size);requestAnimationFrame(tickR);
+}
+</script>
+</body></html>
